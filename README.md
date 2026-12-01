@@ -1,146 +1,291 @@
 # Sistema Interactivo de Reserva de Vuelos
 
+**Tema:** Sincronización de estado entre DOM y Storage — Entrega N° 8
+
 ## Descripción del problema
 
 Una aerolínea necesita un sistema simple, que funcione desde el navegador,
 para que un operador registre reservas de vuelo de manera interactiva.
-El sistema controla el cupo disponible del vuelo, calcula el costo de cada
-pasaje según el peso del equipaje, permite aplicar descuentos y genera reportes.
-El operador ingresa los datos mediante ventanas emergentes (prompt/alert)
-y los resultados también se muestran por consola.
+El sistema muestra los asientos disponibles, calcula el costo de cada pasaje
+según el peso del equipaje, arma un carrito con los pasajes cargados y calcula
+el valor de las cuotas al confirmar la reserva.
+
+Toda la interacción se hace **mediante el DOM**: los datos se ingresan en un
+formulario, la información se dibuja en pantalla y cada acción del operador recibe
+un mensaje visual. Además, el estado de la aplicación **se guarda en el navegador
+(Web Storage)**, por lo que no se pierde al recargar la página.
+
+## Estructura del proyecto
+
+```
+/
+├── index.html
+├── css/
+│   └── style.css
+└── js/
+    └── main.js
+```
 
 ## Funcionamiento
 
-El sistema muestra un **menú principal** que se repite hasta que el operador elige la opción 8:
+La pantalla se divide en tres columnas:
 
-| Opción | Descripción |
-|---|---|
-| 1 | Procesar / registrar pasajes |
-| 2 | Buscar un pasajero |
-| 3 | Impresión del listado de pasajeros |
-| 4 | Reporte del total de peso en equipajes |
-| 5 | Modificar datos de un pasajero |
-| 6 | Aplicar descuento a un pasajero |
-| 7 | Reporte del vuelo AR1400 |
-| 8 | Fin |
+### Columna 1 - Asientos disponibles
+- Muestra 8 tarjetas de asiento generadas dinámicamente desde el array `asientos`.
+- Cada tarjeta tiene un botón **Seleccionar**. El asiento elegido se resalta.
+- Los asientos ya agregados al carrito o vendidos se marcan como **Ocupado** y su botón
+  queda deshabilitado.
 
-### Opción 1 - Registrar pasajes
-1. El operador ingresa el **código del vuelo** (ej: `AR1400`). Puede escribir
-   `salir` o presionar *Cancelar* para cerrar la carga.
-2. Se solicita la cantidad de pasajes a procesar. Se valida que sea un número
-   entero, mayor que 0 y que no supere los asientos disponibles.
-3. Por cada pasajero se ingresa:
-   - Nombre y apellido (no puede quedar vacío ni repetirse en el vuelo).
-   - Peso del equipaje en kg (número mayor que 0).
-4. Se calcula el costo del pasaje:
-   - **Precio base:** $150.
-   - **Recargo por exceso de equipaje:** +$50 si el equipaje supera los 23 kg.
-5. Se crea un objeto `Pasajero`, se agrega a `listaPasajeros` y se descuenta un asiento.
-6. Al finalizar el grupo se muestra un **resumen de la reserva**: vuelo,
-   pasajeros confirmados y monto total a pagar.
-7. Si el vuelo se queda sin asientos, el sistema informa **sin cupo** y cierra la carga.
+### Columna 2 - Datos del pasajero
+1. Se elige un asiento (se muestra como "Asiento seleccionado").
+2. Se completan nombre y apellido, DNI / pasaporte, correo electrónico y peso del equipaje.
+3. El campo **Exceso de equipaje** se calcula solo al escribir el peso:
+   - **Precio base:** $150 (precio del asiento).
+   - **Recargo:** +$50 si el equipaje supera los 23 kg.
+4. Al presionar **Sumar al carro** se validan los datos:
+   - Debe haber un asiento seleccionado.
+   - Nombre y DNI no pueden quedar vacíos.
+   - El correo debe contener `@`.
+   - El peso del equipaje debe ser mayor a 0.
+   - No puede repetirse el DNI dentro del carrito.
+5. Si todo es correcto, el pasaje se agrega al carrito, el asiento pasa a ocupado
+   y el formulario se limpia. Si hay un error, se informa en pantalla sin recargar la página.
 
-### Opción 2 - Buscar un pasajero
-Se ingresa el nombre y el sistema informa si el pasajero está en la lista y en qué posición.
+### Columna 3 - Carrito de compras
+- Lista cada pasaje con asiento, pasajero, total y, si corresponde, el recargo incluido.
+- Cada ítem tiene un botón **Quitar**: lo elimina del carrito y libera el asiento.
+- Muestra el **total acumulado**, que también completa el campo de precio a financiar.
+- Se elige la cantidad de cuotas (6 o 12) y se presiona **Confirmar reserva**, que informa
+  los asientos reservados, el total y el valor de cada cuota. Después los pasajes pasan
+  a `reservas` y el carrito se vacía (los asientos quedan ocupados).
+- El precio a financiar se puede editar a mano; si queda vacío se usa el total del carrito.
+- El botón **Reiniciar sistema** borra los datos guardados y libera todos los asientos
+  (pide confirmación con `confirm()` para evitar borrados accidentales).
 
-### Opción 3 - Listado de pasajeros
-Imprime por consola el nombre y el costo de cada pasaje, y la cantidad total de pasajeros.
+## Feedback visual
 
-### Opción 4 - Reporte de peso de equipajes
-Calcula el **total de kilos** de equipaje y lista los **pasajeros que pagaron recargo**.
+Cada acción muestra un mensaje en pantalla durante 4 segundos
+(función `mostrarFeedback`):
 
-### Opción 5 - Modificar datos de un pasajero
-Se busca al pasajero por nombre y se vuelven a cargar sus datos (nombre y peso).
-Se recalcula el recargo y el costo, y se reinicia el descuento. Se valida que el
-nuevo nombre no pertenezca a otro pasajero.
+| Situación | Mensaje | Estilo |
+|---|---|---|
+| Pasaje agregado | "Pasaje para ... agregado al carrito." | verde |
+| Pasaje quitado | "Se quitó el asiento N° ... del carrito." | rojo |
+| Datos inválidos | Mensaje según el error | rojo |
+| Reserva confirmada | Asientos, total y cuotas | verde |
+| Carrito vacío al confirmar | "El carrito está vacío" | rojo |
+| Sistema reiniciado | "Sistema reiniciado." | verde |
 
-### Opción 6 - Aplicar descuento
-Se busca al pasajero por nombre y se ingresa un porcentaje de descuento (1 a 100).
-El objeto `Pasajero` recalcula su costo final y guarda el monto descontado.
+## Estructura de datos
 
-### Opción 7 - Reporte del vuelo
-Informa el **total de pasajeros**, el **total de venta de pasajes**, el
-**descuento total otorgado** y la cantidad de pasajeros con descuento.
+El estado de la aplicación vive en tres arrays de objetos:
 
-## Estructura de datos: array de objetos
-
-Los pasajeros se guardan en un único arreglo, listaPasajeros, que comienza
-vacío ([]) y se completa con .push(). Cada elemento es un objeto creado con
-la clase `Pasajero`:
+**Asientos** (`asientos`): se define al inicio (`asientosInicial`) y se renderiza en pantalla.
+Solo guarda el estado del asiento, no los datos del pasajero.
 
 ```javascript
-class Pasajero {
-    constructor(nombre, pesoEquipaje, recargoPasaje, costoPasaje) {
-        this.id = ++Pasajero.id;          // identificador único
-        this.nombre = nombre;
-        this.pesoEquipaje = pesoEquipaje;
-        this.recargoPasaje = recargoPasaje;
-        this.costoPasaje = costoPasaje;   // costo final (con descuento aplicado)
-        this.descuento = 0;               // porcentaje de descuento
-        this.descuentoPasaje = 0;         // monto descontado en $
-    }
+{ id: 1, nombre: "asiento 1", precio: 150, ocupado: false }
+```
+
+**Carrito** (`carrito`): comienza vacío (`[]`). Cada pasaje agregado es un objeto:
+
+```javascript
+{
+  asientoId: 1,
+  asiento: "asiento 1",
+  pasajero: "ANA GÓMEZ",
+  dni: "23841290",
+  email: "ana@gmail.com",
+  pesoEquipaje: 25,
+  recargo: 50,
+  total: 200
 }
 ```
 
-Ejemplo del contenido del arreglo:
+**Reservas** (`reservas`): registro de los pasajes vendidos. Al confirmar la reserva,
+los objetos del carrito se copian acá antes de vaciarlo, con la misma forma que el
+objeto anterior.
 
+| Acción | `carrito` | `reservas` | `asientos` |
+|---|---|---|---|
+| Agregar al carrito | + pasaje | sin cambios | `ocupado: true` |
+| Quitar del carrito | − pasaje | sin cambios | `ocupado: false` |
+| Confirmar reserva | se vacía | + pasajes del carrito | siguen `ocupado: true` |
+| Reiniciar sistema | se vacía | se vacía | todos `ocupado: false` |
 
-[
-  { id: 1, nombre: "DAVID PERES",   pesoEquipaje: 20, recargoPasaje: 0,  costoPasaje: 150, descuento: 0,  descuentoPasaje: 0 },
-  { id: 2, nombre: "JUAN QUIROZ",   pesoEquipaje: 25, recargoPasaje: 50, costoPasaje: 180, descuento: 10, descuentoPasaje: 20 }
-]
+## Web Storage
 
+La aplicación usa Web Storage para que el estado sobreviva a recargas de página.
+Como el storage solo guarda **strings**, los arrays se convierten con `JSON.stringify()`
+al guardar y con `JSON.parse()` al leer.
 
+| Storage | Clave | Contenido | Duración |
+|---|---|---|---|
+| `localStorage` | `flyAsientos` | array `asientos` | permanente |
+| `localStorage` | `flyCarrito` | array `carrito` | permanente |
+| `localStorage` | `flyReservas` | array `reservas` | permanente |
+| `sessionStorage` | `flyUltimaReserva` | comprobante de la última reserva (asientos, total, cuotas, valor de cuota) | solo mientras la pestaña esté abierta |
+
+Funciones de sincronización:
+
+- `cargarDesdeStorage(clave, valorPorDefecto)`: lee y deserializa con `JSON.parse`.
+  Usa `try/catch` y el operador `||` para devolver un valor por defecto si la clave no existe
+  o el contenido es inválido.
+- `guardarEnStorage(clave, datos)`: serializa con `JSON.stringify` y guarda con `setItem`.
+- `sincronizarEstado()`: guarda `carrito`, `asientos` y `reservas` juntos, para que el
+  storage siempre refleje lo que se ve en el DOM.
+- `reiniciarSistema()`: borra con `removeItem` solo las claves de esta aplicación.
+  No se usa `localStorage.clear()` porque eliminaría también datos de otras aplicaciones
+  del mismo dominio.
+
+**Flujo de sincronización:** al iniciar se carga el estado desde el storage, se dibuja en
+el DOM, y cada acción del usuario (agregar, quitar, confirmar, reiniciar) modifica los
+arrays, los guarda en el storage y vuelve a renderizar la vista.
+
+## Renderizado dinámico
+
+Cada vez que cambia un array se vuelve a dibujar la vista:
+
+- `renderizarAsientos(lista)`: recorre el array con `forEach` y arma cada tarjeta con
+  `createElement`, `classList`, `dataset` y `append`.
+- `renderizarCarrito()`: dibuja los pasajes del carrito con template literals (backticks)
+  e `innerHTML`, y recalcula el total.
+
+## Operadores y sintaxis moderna aplicados
+
+### Operador ternario (`condición ? caso1 : caso2`)
+
+```javascript
+botonSeleccionar.textContent = ocupado ? "Ocupado" : "Seleccionar"
+const calcularRecargo = (pesoMaleta) => excedePeso(pesoMaleta, limiteEquipaje) ? recargoExceso : 0
+const detalleRecargo = recargo > 0 ? ` (incluye recargo $${recargo})` : ""
+inputPrecio.value = totalCarrito > 0 ? totalCarrito : ""
+```
+
+### Operadores lógicos (`||` y `&&`) con return implícito
+
+```javascript
+// OR: valor por defecto si lo anterior es falsy
+return JSON.parse(localStorage.getItem(clave)) || valorPorDefecto
+const peso = Number(inputPesoEquipaje.value) || 0
+
+// AND: ejecuta la acción solo si la condición se cumple
+boton && quitarDelCarrito(Number(boton.dataset.id))
+```
+
+### Spread (`...`)
+
+- **Spread de arrays** para agregar sin mutar (en lugar de `push`):
+  ```javascript
+  carrito = [...carrito, item]
+  reservas = [...reservas, ...carrito]
+  ```
+- **Spread de objetos** para copiar un objeto y modificar solo una propiedad:
+  ```javascript
+  asientos = asientos.map((a) => a.id === asientoId ? { ...a, ocupado: true } : a)
+  asientos = asientosInicial.map((a) => ({ ...a }))   // copia independiente de la plantilla
+  ```
+- **Spread en llamadas a funciones:**
+  ```javascript
+  const totalCarrito = sumarMontos(...preciosCarrito)
+  ```
+
+### Rest parameters
+
+La función `sumarMontos` recibe una cantidad indeterminada de números, los agrupa en un
+array y los suma con `reduce`:
+
+```javascript
+function sumarMontos(...numeros) {
+  return numeros.reduce((acum, n) => acum + n, 0)
+}
+```
+
+### Desestructuración
+
+- **De objetos:**
+  ```javascript
+  const { id, nombre, precio, ocupado } = asiento
+  ```
+- **Con alias**, para dar nombres más descriptivos y evitar choques de nombres:
+  ```javascript
+  const {
+    id: asientoId,
+    nombre: asientoNombre,
+    precio: precioAsiento,
+  } = asientoSeleccionado
+  ```
+- **En parámetros de funciones:**
+  ```javascript
+  carrito.forEach(({ asientoId, pasajero, total, recargo }) => { ... })
+  const numerosAsientos = carrito.map(({ asientoId }) => `N° ${asientoId}`)
+  ```
 
 ## Métodos de arrays utilizados
 
-### filter(): seleccionar elementos que cumplen una condición
-Devuelve un **nuevo arreglo** solo con los elementos para los que la función devuelve `true`.
+- **forEach():** recorre `asientos` y `carrito` para dibujarlos en pantalla.
+- **map():** actualiza el estado de un asiento sin mutar el array original, y arma la lista
+  de asientos reservados y los totales del carrito.
+- **filter():** `quitarDelCarrito` deja todos los pasajes menos el quitado.
+- **reduce():** acumula los montos dentro de `sumarMontos`.
+- **some():** controla que el DNI no esté repetido en el carrito.
 
+## Eventos utilizados
 
-### map(): transformar cada elemento
-Devuelve un nuevo arreglo del mismo largo, con el resultado de aplicar una función a cada elemento.
+| Evento | Elemento | Acción |
+|---|---|---|
+| `click` | botones "Seleccionar" (uno por tarjeta, creados al renderizar) | elige el asiento |
+| `click` | botón "Sumar al carro" | valida y agrega el pasaje |
+| `click` | botones "Quitar" (delegado en la lista del carrito) | quita el pasaje |
+| `click` | botón "Confirmar reserva" | confirma y calcula cuotas |
+| `click` | botón "Reiniciar sistema" | borra el storage y restaura el estado |
+| `input` | peso de equipaje | calcula el exceso |
 
-
-### reduce(): acumular los elementos en un único valor
-Recorre el arreglo acumulando un resultado a partir de un valor inicial.
+Los botones "Quitar" se generan dinámicamente, por lo que se usa **delegación de
+eventos**: un único listener en la lista detecta el botón presionado con `closest`.
 
 ## Tipos de funciones aplicadas
 
-- **Función flecha:** `excedePeso, que compara el peso de la maleta con el límite permitido.
-- **Funciones de validación:** cantidadValida, que controla que la cantidad ingresada sea correcta.
-- **Funciones de entrada de datos:** interactuan con el usuario mediante prompt
-  (solicitarCodigoVuelo, solicitarCantidadPasajeros, solicitarNombrePasajero,
-  solicitarDatosPasajero).
-- **Funciones de procesamiento:** calcularRecargo y los métodos aplicarDescuento y
-  recalcular de la clase Pasajero.
-- **Función de búsqueda:** buscarPasajero, que devuelve el objeto del pasajero o undefined.
-- **Funciones de visualización:** mostrarPasajero, mostrarResumen, imprimirListadoFinalConsola.
-- **Funciones de reporte:** reportePesoEquipaje y reporteVuelo, basadas en filter, map y reduce.
-- **Funciones de gestión:** procesarReserva, modificarDatosPasajero y aplicarDescuentoPasajero.
+- **Funciones flecha:** `excedePeso` y `calcularRecargo`.
+- **Funciones con rest parameters:** `sumarMontos`.
+- **Funciones de storage:** `cargarDesdeStorage`, `guardarEnStorage`, `sincronizarEstado`.
+- **Funciones de validación:** `datosFormularioValidos`.
+- **Funciones de renderizado:** `renderizarAsientos`, `renderizarCarrito`.
+- **Funciones de interacción:** `seleccionarAsiento`, `agregarAlCarrito`,
+  `quitarDelCarrito`, `limpiarFormulario`, `confirmarReserva`, `reiniciarSistema`.
+- **Función de feedback:** `mostrarFeedback`.
 
 ## Ámbito de las variables (Scope)
 
-- **Variables globales (let y const):** declaradas al inicio del script, como
-  asientosDisponibles, sistemaActivo, precioBase, recargoExceso,
-  limiteEquipaje y el arreglo listaPasajeros. Mantienen el estado general del
-  sistema durante toda la ejecución.
-- **Variables locales:** utilizadas dentro de las funciones y ciclos (como
-  totalReserva, confirmados, nombre, pesoEquipaje, kilosTotales,
-  conRecargo, totalVentas). Su ámbito está limitado al bloque donde se declaran.
+- **Variables globales:** las constantes (`recargoExceso`, `limiteEquipaje`, las claves del
+  storage), los arrays `asientos`, `carrito` y `reservas`, `asientoSeleccionado` y las
+  referencias a los elementos del DOM. Mantienen el estado de la aplicación.
+- **Variables locales:** las declaradas dentro de las funciones (`nombre`, `dni`,
+  `email`, `peso`, `recargo`, `item`, `totalCarrito`, `valorCuota`, etc.).
 
 ## Datos iniciales
 
 | Variable | Valor |
 |---|---|
 | Asientos disponibles | 8 |
-| Precio base | $150 |
+| Precio por asiento | $150 |
 | Recargo por exceso | $50 |
 | Límite de equipaje | 23 kg |
+| Cuotas disponibles | 6 o 12 |
+
+## Consideraciones de seguridad
+
+Web Storage **no es una caja fuerte**: cualquier script o persona con acceso al navegador
+puede leer los datos. Por eso esta aplicación no guarda contraseñas ni datos de tarjetas.
+Los datos de pasajeros (nombre, DNI, correo) se guardan en `localStorage` únicamente con
+fines educativos; en una aplicación real deberían almacenarse en un servidor.
+
+El almacenamiento también es limitado (aproximadamente entre 5 MB y 10 MB), más que
+suficiente para los arrays de texto de este proyecto.
 
 ## Ejecución
 
-Abrir `index.html` en un navegador (con main.js enlazado) y seguir las
-indicaciones que aparecen en pantalla. Los registros de cada pasaje, el listado
-final, las modificaciones, los descuentos y los reportes se muestran también en
-la consola del navegador.
+Abrir `index.html` en un navegador (con `css/style.css` y `js/main.js` en sus
+carpetas) y operar desde la pantalla. No requiere instalación ni servidor.
+
+Para ver el contenido guardado: **F12 → pestaña Application → Local Storage / Session Storage**.
