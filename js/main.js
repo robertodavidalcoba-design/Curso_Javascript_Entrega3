@@ -1,10 +1,11 @@
-const precioBase = 150.0;
-const recargoExceso = 50.0;
-const limiteEquipaje = 23.0;
-const storeKeyCarrito = "flyCarrito";
-const storeKeyAsientos = "flyAsientos";
+const precioBase = 150.0
+const recargoExceso = 50.0
+const limiteEquipaje = 23.0
+const storeKeyCarrito = "flyCarrito"
+const storeKeyAsientos = "flyAsientos"
 const sessionKeyUltimaReserva = "flyUltimaReserva"
 const storeKeyReservas = "flyReservas"
+
 const asientosInicial = [
   { id: 1, nombre: "asiento 1", precio: 150, ocupado: false },
   { id: 2, nombre: "asiento 2", precio: 150, ocupado: false },
@@ -18,9 +19,9 @@ const asientosInicial = [
 
 function cargarDesdeStorage(clave, valorPorDefecto) {
   try {
-    return JSON.parse(localStorage.getItem(clave)) || valorPorDefecto;
+    return JSON.parse(localStorage.getItem(clave)) || valorPorDefecto
   } catch {
-    return valorPorDefecto;
+    return valorPorDefecto
   }
 }
 
@@ -34,11 +35,11 @@ function sincronizarEstado() {
   guardarEnStorage(storeKeyReservas, reservas)
 }
 
-
-let reservas = cargarDesdeStorage(storeKeyReservas, [])  
+let reservas = cargarDesdeStorage(storeKeyReservas, [])
 let asientos = cargarDesdeStorage(storeKeyAsientos, asientosInicial)
 let carrito = cargarDesdeStorage(storeKeyCarrito, [])
 let asientoSeleccionado = null
+
 const contenedorAsientos = document.getElementById("pasajeros-container")
 const formPasajero = document.getElementById("form-pasajero")
 const inputPrecio = document.getElementById("precio")
@@ -66,54 +67,55 @@ function mostrarFeedback(contenedor, texto, tipo = "error") {
 }
 
 function renderizarAsientos(listaAsientos) {
-  contenedorAsientos.innerHTML = ""
+  let html = ""
 
   listaAsientos.forEach((asiento) => {
-    const { id, nombre, precio, ocupado } = asiento
+    const esSeleccionado = asientoSeleccionado && asientoSeleccionado.id === asiento.id
+    const clase = asiento.ocupado
+      ? "asiento-comprado"
+      : esSeleccionado
+      ? "asiento-seleccionado"
+      : ""
 
-    const tarjeta = document.createElement("div")
-    tarjeta.classList.add("tarjeta-asiento")
-    tarjeta.dataset.id = id;
+    html += `
+      <div class="tarjeta-asiento ${clase}">
+        <h3>${asiento.nombre}</h3>
+        <p>Precio: $${asiento.precio}</p>
+        <button type="button" class="btn-seleccionar" ${asiento.ocupado ? "disabled" : ""}>
+          ${asiento.ocupado ? "Ocupado" : "Seleccionar"}
+        </button>
+      </div>`
+  })
 
-    const titulo = document.createElement("h3")
-    titulo.textContent = nombre
+  contenedorAsientos.innerHTML = html
 
-    const precioTexto = document.createElement("p")
-    precioTexto.textContent = `Precio: $${precio}`
-
-    const botonSeleccionar = document.createElement("button")
-    botonSeleccionar.type = "button"
-    
-    botonSeleccionar.textContent = ocupado ? "Ocupado" : "Seleccionar"
-    botonSeleccionar.disabled = ocupado
-
-    if (ocupado) {
-      tarjeta.classList.add("asiento-comprado")
-    } else {
-      botonSeleccionar.addEventListener("click", () => seleccionarAsiento(asiento))
-      if (asientoSeleccionado && asientoSeleccionado.id === asiento.id) {
-        tarjeta.classList.add("asiento-seleccionado")
-      }
+  const botones = contenedorAsientos.querySelectorAll(".btn-seleccionar")
+  botones.forEach((boton, indice) => {
+    if (!listaAsientos[indice].ocupado) {
+      boton.addEventListener("click", () => seleccionarAsiento(listaAsientos[indice]))
     }
-    tarjeta.append(titulo, precioTexto, botonSeleccionar)
-    contenedorAsientos.append(tarjeta)
   })
 }
 
 function seleccionarAsiento(asiento) {
   asientoSeleccionado = asiento
-  const { id, nombre, precio } = asiento
-  labelAsiento.textContent = `Asiento seleccionado: N° ${asiento.id} (${asiento.nombre}) - $${asiento.precio}`
-  labelAsiento.style.fontWeight = "bold"
-  labelAsiento.style.color = "#1d4ed8"
-
-  inputPrecio.value = precio
+  labelAsiento.innerHTML = `Asiento seleccionado: <span class="asiento-activo">N° ${asiento.id} (${asiento.nombre}) - $${asiento.precio}</span>`
+  inputPrecio.value = asiento.precio
   renderizarAsientos(asientos)
 }
 
+// ------------------------------------------------------------
+// Carrito
+// ------------------------------------------------------------
+
 const excedePeso = (peso, limite) => peso > limite
 
-const calcularRecargo = (pesoMaleta) => excedePeso(pesoMaleta, limiteEquipaje) ? recargoExceso : 0
+function calcularRecargo(pesoMaleta) {
+  if (excedePeso(pesoMaleta, limiteEquipaje)) {
+    return recargoExceso
+  }
+  return 0
+}
 
 function actualizarExcesoEquipaje() {
   const peso = Number(inputPesoEquipaje.value) || 0
@@ -123,27 +125,30 @@ function actualizarExcesoEquipaje() {
 inputPesoEquipaje.addEventListener("input", actualizarExcesoEquipaje)
 
 function datosFormularioValidos(nombre, dni, email, peso) {
+  let valido = true
+
   if (!asientoSeleccionado) {
     mostrarFeedback(mensajeForm, "Primero seleccioná un asiento", "error")
-    return false
+    valido = false
   }
   if (nombre === "" || dni === "") {
     mostrarFeedback(mensajeForm, "Completá nombre y DNI", "error")
-    return false
+    valido = false
   }
   if (!email.includes("@")) {
     mostrarFeedback(mensajeForm, "Ingresá un correo electrónico válido", "error")
-    return false
+    valido = false
   }
   if (isNaN(peso) || peso <= 0) {
     mostrarFeedback(mensajeForm, "El peso del equipaje debe ser mayor a 0", "error")
-    return false
+    valido = false
   }
   if (carrito.some((item) => item.dni === dni)) {
     mostrarFeedback(mensajeForm, "Ya existe un pasaje cargado con ese DNI", "error")
-    return false
+    valido = false
   }
-  return true
+
+  return valido
 }
 
 function agregarAlCarrito() {
@@ -152,47 +157,44 @@ function agregarAlCarrito() {
   const email = document.getElementById("email-pasajero").value.trim()
   const peso = Number(document.getElementById("peso-equipaje").value)
 
-  if (!datosFormularioValidos(nombre, dni, email, peso)) {
-    return
+  if (datosFormularioValidos(nombre, dni, email, peso)) {
+    const {
+      id: asientoId,
+      nombre: asientoNombre,
+      precio: precioAsiento,
+    } = asientoSeleccionado
+
+    const precioBaseIngresado = Number(inputPrecio.value) || precioAsiento
+    const recargo = Number(inputExcesoEquipaje.value) || calcularRecargo(peso)
+    const totalPasaje = sumarMontos(precioBaseIngresado, recargo)
+
+    const item = {
+      asientoId,
+      asiento: asientoNombre,
+      pasajero: nombre,
+      dni,
+      email,
+      pesoEquipaje: peso,
+      recargo,
+      total: totalPasaje,
+    }
+
+    carrito = [...carrito, item]
+    asientos = asientos.map((a) => (a.id === asientoId ? { ...a, ocupado: true } : a))
+
+    sincronizarEstado()
+    mostrarFeedback(mensajeForm, `Pasaje para ${item.pasajero} agregado al carrito.`, "exito")
+    console.log("Pasaje agregado:", item)
+
+    limpiarFormulario()
+    renderizarAsientos(asientos)
+    renderizarCarrito()
   }
-
-  const {
-    id: asientoId,
-    nombre: asientoNombre,
-    precio: precioAsiento,
-  } = asientoSeleccionado
-
-  const precioBase = Number(inputPrecio.value) || precioAsiento
-  const recargo = Number(inputExcesoEquipaje.value) || calcularRecargo(peso)
-  const totalPasaje = sumarMontos(precioAsiento, recargo)
-  const item = {
-    asientoId,
-    asiento: asientoNombre,
-    pasajero: nombre,
-    dni,
-    email,
-    pesoEquipaje: peso,
-    recargo ,
-    total: totalPasaje ,
-  }
-
-  carrito = [...carrito, item]
-  
-  asientos = asientos.map((a) => a.id === asientoId ? { ...a, ocupado: true } : a)
-  
-  sincronizarEstado();
-    
-  mostrarFeedback(mensajeForm, `Pasaje para ${item.pasajero} agregado al carrito.`, "exito")
-  console.log("Pasaje agregado:", item)
-
-  limpiarFormulario()
-  renderizarAsientos(asientos)
-  renderizarCarrito()
 }
 
 function quitarDelCarrito(asientoId) {
   carrito = carrito.filter((item) => item.asientoId !== asientoId)
-  asientos = asientos.map((a) => a.id === asientoId ? { ...a, ocupado: false } : a)
+  asientos = asientos.map((a) => (a.id === asientoId ? { ...a, ocupado: false } : a))
 
   sincronizarEstado()
   mostrarFeedback(feedbackCarrito, `Se quitó el asiento N° ${asientoId} del carrito.`, "error")
@@ -202,21 +204,27 @@ function quitarDelCarrito(asientoId) {
 }
 
 function renderizarCarrito() {
-  listaCarrito.innerHTML = ""
+  let html = ""
 
   carrito.forEach(({ asientoId, pasajero, total, recargo }) => {
     const detalleRecargo = recargo > 0 ? ` (incluye recargo $${recargo})` : ""
 
-    listaCarrito.innerHTML += `
+    html += `
       <li class="item-carrito">
         <span>
           Asiento N° ${asientoId} | ${pasajero} | $${total}${detalleRecargo}
         </span>
-        <button type="button" class="btn-quitar" data-id="${asientoId}">
-          Quitar
-        </button>
+        <button type="button" class="btn-quitar">Quitar</button>
       </li>`
   })
+
+  listaCarrito.innerHTML = html
+
+  const botonesQuitar = listaCarrito.querySelectorAll(".btn-quitar")
+  botonesQuitar.forEach((boton, indice) => {
+    boton.addEventListener("click", () => quitarDelCarrito(carrito[indice].asientoId))
+  })
+
   const preciosCarrito = carrito.map((item) => item.total)
   const totalCarrito = sumarMontos(...preciosCarrito)
 
@@ -224,81 +232,79 @@ function renderizarCarrito() {
   inputPrecio.value = totalCarrito > 0 ? totalCarrito : ""
 }
 
-listaCarrito.addEventListener("click", (e) => {const boton = e.target.closest(".btn-quitar")
-  boton && quitarDelCarrito(Number(boton.dataset.id))
-})
-
 function limpiarFormulario() {
   formPasajero.reset()
   asientoSeleccionado = null
   inputExcesoEquipaje.value = 0
   labelAsiento.textContent = "Asiento seleccionado: Ninguno"
-  labelAsiento.style.fontWeight = "normal"
-  labelAsiento.style.color = "inherit"
 }
 
 function confirmarReserva() {
   if (carrito.length === 0) {
     mostrarFeedback(feedbackCarrito, "El carrito está vacío", "error")
-    return
+  } else {
+    const totalIngresado = Number(inputPrecio.value)
+    const totalCarrito = sumarMontos(...carrito.map((item) => item.total))
+    const totalFinal = totalIngresado > 0 ? totalIngresado : totalCarrito
+    const cantidadCuotas = Number(selectCuotas.value)
+    const valorCuota = (totalFinal / cantidadCuotas).toFixed(2)
+
+    let numerosAsientos = ""
+    for (const item of carrito) {
+      numerosAsientos +=
+        numerosAsientos === "" ? `N° ${item.asientoId}` : `, N° ${item.asientoId}`
+    }
+
+    sessionStorage.setItem(
+      sessionKeyUltimaReserva,
+      JSON.stringify({
+        asientos: numerosAsientos,
+        total: totalFinal,
+        cuotas: cantidadCuotas,
+        valorCuota,
+      })
+    )
+
+    mostrarFeedback(
+      feedbackCarrito,
+      `¡Reserva confirmada! Asientos: ${numerosAsientos} | Total: $${totalFinal} (${cantidadCuotas} cuotas de $${valorCuota})`,
+      "exito"
+    )
+
+    reservas = [...reservas, ...carrito]
+    carrito = []
+    sincronizarEstado()
+
+    renderizarAsientos(asientos)
+    renderizarCarrito()
   }
-
-  const totalIngresado = Number(inputPrecio.value)
-  const totalCarrito = sumarMontos(...carrito.map((item) => item.total))
-  const totalFinal = totalIngresado > 0 ? totalIngresado : totalCarrito
-  const numerosAsientos = carrito.map(({ asientoId }) => `N° ${asientoId}`)
-  const cantidadCuotas = Number(selectCuotas.value)
-  const valorCuota = (totalFinal / cantidadCuotas).toFixed(2)
-  
-  
-  sessionStorage.setItem(
-    sessionKeyUltimaReserva,
-    JSON.stringify({
-      asientos: numerosAsientos,
-      total: totalFinal,
-      cuotas: cantidadCuotas,
-      valorCuota,
-    })
-  )
-
-  mostrarFeedback(feedbackCarrito,`¡Reserva confirmada! Asientos: ${numerosAsientos.join(", ")} | Total: $${totalFinal} (${cantidadCuotas} cuotas de $${valorCuota})`,  "exito")
-
-  reservas = [...reservas, ...carrito]
-  carrito = []
-  guardarEnStorage(storeKeyReservas, reservas)
-  sincronizarEstado()
-
-  renderizarAsientos(asientos)
-  renderizarCarrito()
 }
-
 
 function reiniciarSistema() {
-  const confirmado = confirm("Se borrarán el carrito, las reservas y se liberarán todos los asientos. ¿Continuar?")
-  if (!confirmado) return
+  const confirmado = confirm(
+    "Se borraran el carrito, las reservas y se liberaran todos los asientos. ¿Continuar?"
+  )
 
-  // 1. Borrar del storage solo las claves de esta app
-  localStorage.removeItem(storeKeyCarrito)
-  localStorage.removeItem(storeKeyAsientos)
-  localStorage.removeItem(storeKeyReservas)
-  sessionStorage.removeItem(sessionKeyUltimaReserva)
+  if (confirmado) {
+    localStorage.removeItem(storeKeyCarrito)
+    localStorage.removeItem(storeKeyAsientos)
+    localStorage.removeItem(storeKeyReservas)
+    sessionStorage.removeItem(sessionKeyUltimaReserva)
 
-  // 2. Restaurar el estado en memoria
-  asientos = asientosInicial.map((a) => ({ ...a }))
-  carrito = []
-  reservas = []
+    asientos = asientosInicial.map((a) => ({ ...a }))
+    carrito = []
+    reservas = []
 
-  // 3. Restaurar la interfaz
-  limpiarFormulario()
-  renderizarAsientos(asientos)
-  renderizarCarrito()
-  mostrarFeedback(feedbackCarrito, "Sistema reiniciado.", "exito")
+    limpiarFormulario()
+    renderizarAsientos(asientos)
+    renderizarCarrito()
+    mostrarFeedback(feedbackCarrito, "Sistema reiniciado.", "exito")
+  }
 }
-
 
 botonConfirmar.addEventListener("click", confirmarReserva)
 botonAgregar.addEventListener("click", agregarAlCarrito)
 botonReiniciar.addEventListener("click", reiniciarSistema)
+
 renderizarAsientos(asientos)
 renderizarCarrito()
-
