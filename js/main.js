@@ -19,7 +19,8 @@ const asientosInicial = [
 
 function cargarDesdeStorage(clave, valorPorDefecto) {
   try {
-    return JSON.parse(localStorage.getItem(clave)) || valorPorDefecto
+    const guardado = localStorage.getItem(clave)
+    return guardado ? JSON.parse(guardado) : valorPorDefecto
   } catch {
     return valorPorDefecto
   }
@@ -70,7 +71,7 @@ function renderizarAsientos(listaAsientos) {
   let html = ""
 
   listaAsientos.forEach((asiento) => {
-    const esSeleccionado = asientoSeleccionado && asientoSeleccionado.id === asiento.id
+    const esSeleccionado = asientoSeleccionado?.id === asiento.id
     const clase = asiento.ocupado
       ? "asiento-comprado"
       : esSeleccionado
@@ -118,7 +119,7 @@ function calcularRecargo(pesoMaleta) {
 }
 
 function actualizarExcesoEquipaje() {
-  const peso = Number(inputPesoEquipaje.value) || 0
+  const peso = Number(inputPesoEquipaje.value) ?? 0
   inputExcesoEquipaje.value = calcularRecargo(peso)
 }
 
@@ -184,7 +185,6 @@ function agregarAlCarrito() {
 
     sincronizarEstado()
     mostrarFeedback(mensajeForm, `Pasaje para ${item.pasajero} agregado al carrito.`, "exito")
-    console.log("Pasaje agregado:", item)
 
     limpiarFormulario()
     renderizarAsientos(asientos)
