@@ -161,3 +161,8 @@ button:disabled {
 .btn-reiniciar:hover:not(:disabled) {
     background-color: #475569;
 }
+
+.asiento-activo {
+    font-weight: bold;
+    color: #1d4ed8;
+}
